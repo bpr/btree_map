@@ -1,0 +1,25 @@
+[workspace]
+authors = ["Brian Rogoff <brogoff@gmail.com>"]
+channels = ['https://conda.modular.com/max-nightly', 'conda-forge']
+name = "btree_map"
+platforms = ['linux-64']
+version = "0.1.0"
+
+[tasks]
+test = "mojo run -I . -D ASSERT=all tests/test_btree_map.mojo"
+test-asan = "mkdir -p build && mojo build -I . -D ASSERT=all --sanitize address -g tests/test_btree_map.mojo -o build/test_asan && ./build/test_asan"
+test-compile-fail = "bash tests/run_compile_fail.sh"
+# Property tests with proptest, from a checkout next to this one
+test-prop = "mojo run -I . -I ../proptest tests/test_btree_map_prop.mojo"
+leak-check = "mojo run -I . tests/leak_check.mojo"
+# Docstrings: the stdlib's validator, then every example, run and checked
+doc-check = "mojo doc --diagnose-missing-doc-strings -Werror -o /dev/null btree_map"
+test-docs = "python3 tests/check_doc_examples.py"
+test-all = { depends-on = ["test", "test-asan", "test-compile-fail", "test-prop", "leak-check", "doc-check", "test-docs"] }
+bench-mojo = "mkdir -p build && mojo build -I . bench/bench_btree.mojo -o build/bench_btree && ./build/bench_btree full > build/mojo.txt"
+bench-rust = { cmd = "cargo build --release && mkdir -p ../../build && ./target/release/bench_btree_rust full > ../../build/rust.txt", cwd = "bench/rust", env = { RUSTFLAGS = "-C target-cpu=native" } }
+bench = { cmd = "python3 bench/compare.py build/rust.txt build/mojo.txt", depends-on = ["bench-mojo", "bench-rust"] }
+format = "mojo format btree_map tests bench experiments bugs"
+
+[dependencies]
+mojo = ">=1.4.0.dev2026121205,<2"
