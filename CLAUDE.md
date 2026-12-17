@@ -10,9 +10,12 @@ AGENTS.md.
 
 ## Workflow
 
-- Load the `mojo-syntax` skill before writing or reviewing Mojo. It is
-  installed from `~/src/mojo/repos/skills` by symlinks in
-  `~/.claude/skills/`; `git pull` there to update it.
+- Load the `mojo-syntax` skill before writing or reviewing Mojo, together
+  with this repository's `mojo-code-style` skill, and
+  `mojo-docstring-style` for doc strings. `mojo-syntax` is installed from
+  `~/src/mojo/repos/skills` by symlinks in `~/.claude/skills/`;
+  `git pull` there to update it. The style skills live in
+  `.claude/skills/` and say how to refresh their copies of the guides.
 - When you need a Mojo API, check the stdlib sources and changelog named
   in AGENTS.md rather than guessing, and confirm with a small program in
   the scratchpad: Mojo 1.4 differs from older Mojo.
@@ -36,5 +39,6 @@ AGENTS.md.
 | API, safety argument, test strategy, benchmarks | README.md |
 | Why the nodes aren't safe Mojo | README.md, "Why the nodes are unsafe"; `experiments/` |
 | Current Mojo syntax and idioms | `mojo-syntax` skill |
-| Stdlib code and docstring style | The two style guides linked in AGENTS.md |
+| Stdlib code style | `mojo-code-style` skill |
+| Stdlib docstring style | `mojo-docstring-style` skill |
 | proptest's API | `../proptest/README.md`, `../proptest/book/` |

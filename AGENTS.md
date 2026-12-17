@@ -71,7 +71,11 @@ it would change, format a copy and diff.
 - Modular's agent skills are cloned at `~/src/mojo/repos/skills`
   ([modular/skills](https://github.com/modular/skills)). `mojo-syntax`
   corrects outdated Mojo; its `references/idiomatic-mojo.md` lists what
-  stdlib reviewers flag most. Read both before writing Mojo here.
+  stdlib reviewers flag most. Read both before writing Mojo here. This
+  repository's own skills, `.claude/skills/mojo-code-style` and
+  `.claude/skills/mojo-docstring-style`, hold the stdlib's code and
+  docstring style guides and condense them for this project; other
+  agents can read their `SKILL.md` files directly.
 - proptest is the user's own library, a sibling checkout in `../proptest`
   (not `std.testing.prop`). If it fails to compile under Mojo 1.4, the
   needed fixes are in `../proptest_issues.md`.
@@ -146,7 +150,9 @@ it would change, format a copy and diff.
 The goal is code the stdlib team would accept, so these come first:
 
 - The stdlib [code style guide](https://github.com/modular/modular/blob/main/Mojo/docs/contributing/stdlib/code-style.md)
-  and [docstring style guide](https://github.com/modular/modular/blob/main/Mojo/docs/contributing/stdlib/docstring-style-guide.md).
+  and [docstring style guide](https://github.com/modular/modular/blob/main/Mojo/docs/contributing/stdlib/docstring-style-guide.md),
+  copied and condensed in `.claude/skills/mojo-code-style` and
+  `.claude/skills/mojo-docstring-style`.
 - The `mojo-syntax` skill and its `references/idiomatic-mojo.md`.
 
 What they mean here in practice:
