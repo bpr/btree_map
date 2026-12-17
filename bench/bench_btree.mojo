@@ -66,8 +66,8 @@ def report(map_name: String, workload: String, n: Int, best_ns: Int, ops: Int):
 # ===-----------------------------------------------------------------------===#
 
 
-def bench_int[C: Int](name: String, n: Int):
-    comptime Map = BTreeMap[Int, Int, C]
+def bench_int[node_capacity: Int](name: String, n: Int):
+    comptime Map = BTreeMap[Int, Int, node_capacity]
     var keys = random_keys(n, 42)
     var order = permutation(n, 7)
     var reps = reps_for(n)
@@ -235,8 +235,8 @@ struct FastStr(Comparable, Copyable, Movable):
         return la < lb
 
 
-def bench_faststr[C: Int](name: String, n: Int):
-    comptime Map = BTreeMap[FastStr, Int, C]
+def bench_faststr[node_capacity: Int](name: String, n: Int):
+    comptime Map = BTreeMap[FastStr, Int, node_capacity]
     var ints = random_keys(n, 43)
     var keys = List[FastStr](capacity=n)
     for k in ints:
@@ -274,8 +274,8 @@ def bench_faststr[C: Int](name: String, n: Int):
     report(name, "str_get_hit", n, best, n)
 
 
-def bench_string[C: Int](name: String, n: Int):
-    comptime Map = BTreeMap[String, Int, C]
+def bench_string[node_capacity: Int](name: String, n: Int):
+    comptime Map = BTreeMap[String, Int, node_capacity]
     var ints = random_keys(n, 43)
     var keys = List[String](capacity=n)
     for k in ints:

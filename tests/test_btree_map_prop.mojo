@@ -57,25 +57,31 @@ def _sorted_keys(model: MapModel) -> List[Int]:
     return keys^
 
 
-def _key_max[C: Int]() -> Int:
+def _key_max[node_capacity: Int]() -> Int:
     """Keys are drawn from `[0, _key_max]`: enough for trees several levels
     deep, few enough that programs revisit keys."""
-    return 16 * C * C
+    return 16 * node_capacity * node_capacity
 
 
-def _draw_key[C: Int](model: MapModel, mut data: ConjectureData) raises -> Int:
+def _draw_key[
+    node_capacity: Int
+](model: MapModel, mut data: ConjectureData) raises -> Int:
     """Usually a key the map holds, so that removals and lookups hit."""
     if len(model) > 0 and data.draw(booleans()):
         return data.draw(sampled_from(_sorted_keys(model)))
-    return data.draw(integers(0, _key_max[C]()))
+    return data.draw(integers(0, _key_max[node_capacity]()))
 
 
-def _check_tree[C: Int](m: BTreeMap[Int, Int, C], expected_len: Int) raises:
+def _check_tree[
+    node_capacity: Int
+](m: BTreeMap[Int, Int, node_capacity], expected_len: Int) raises:
     m._validate()
     assert_equal(len(m), expected_len, "wrong len")
 
 
-def _check_contents[C: Int](m: BTreeMap[Int, Int, C], model: MapModel) raises:
+def _check_contents[
+    node_capacity: Int
+](m: BTreeMap[Int, Int, node_capacity], model: MapModel) raises:
     """Compares the whole map with the model, in both directions."""
     m._validate()
     var keys = _sorted_keys(model)
@@ -107,16 +113,16 @@ def _check_contents[C: Int](m: BTreeMap[Int, Int, C], model: MapModel) raises:
 
 
 @fieldwise_init
-struct Insert[C: Int](Command):
+struct Insert[node_capacity: Int](Command):
     comptime Model = MapModel
-    comptime Sut = BTreeMap[Int, Int, Self.C]
+    comptime Sut = BTreeMap[Int, Int, Self.node_capacity]
     var key: Int
     var value: Int
 
     @staticmethod
     def generate(model: MapModel, mut data: ConjectureData) raises -> Self:
         return Self(
-            data.draw(integers(0, _key_max[Self.C]())),
+            data.draw(integers(0, _key_max[Self.node_capacity]())),
             data.draw(integers(0, 99)),
         )
 
@@ -144,12 +150,12 @@ def _strided(start: Int, count: Int, stride: Int, n: Int) -> List[Int]:
 
 
 @fieldwise_init
-struct InsertMany[C: Int](Command):
+struct InsertMany[node_capacity: Int](Command):
     """Inserts `count` keys, from `start` in steps of `stride` (modulo the
     key range), each with its index: grows a deep tree in one step."""
 
     comptime Model = MapModel
-    comptime Sut = BTreeMap[Int, Int, Self.C]
+    comptime Sut = BTreeMap[Int, Int, Self.node_capacity]
     var start: Int
     var count: Int
     var stride: Int
@@ -157,14 +163,17 @@ struct InsertMany[C: Int](Command):
     @staticmethod
     def generate(model: MapModel, mut data: ConjectureData) raises -> Self:
         return Self(
-            data.draw(integers(0, _key_max[Self.C]())),
-            data.draw(integers(0, 8 * Self.C * Self.C)),
+            data.draw(integers(0, _key_max[Self.node_capacity]())),
+            data.draw(integers(0, 8 * Self.node_capacity * Self.node_capacity)),
             data.draw(integers(1, 50)),
         )
 
     def keys(self) -> List[Int]:
         return _strided(
-            self.start, self.count, self.stride, _key_max[Self.C]() + 1
+            self.start,
+            self.count,
+            self.stride,
+            _key_max[Self.node_capacity]() + 1,
         )
 
     def next_state(self, mut model: MapModel) raises:
@@ -193,13 +202,13 @@ struct InsertMany[C: Int](Command):
 
 
 @fieldwise_init
-struct RemoveMany[C: Int](Command):
+struct RemoveMany[node_capacity: Int](Command):
     """Removes up to `count` of the keys the map holds, picked from `start`
     in steps of `stride` through the remaining keys: shrinks the tree in
     cascades of merges and steals."""
 
     comptime Model = MapModel
-    comptime Sut = BTreeMap[Int, Int, Self.C]
+    comptime Sut = BTreeMap[Int, Int, Self.node_capacity]
     var start: Int
     var count: Int
     var stride: Int
@@ -208,7 +217,7 @@ struct RemoveMany[C: Int](Command):
     def generate(model: MapModel, mut data: ConjectureData) raises -> Self:
         return Self(
             data.draw(integers(0, 1000)),
-            data.draw(integers(0, 8 * Self.C * Self.C)),
+            data.draw(integers(0, 8 * Self.node_capacity * Self.node_capacity)),
             data.draw(integers(1, 50)),
         )
 
@@ -247,14 +256,14 @@ struct RemoveMany[C: Int](Command):
 
 
 @fieldwise_init
-struct Remove[C: Int](Command):
+struct Remove[node_capacity: Int](Command):
     comptime Model = MapModel
-    comptime Sut = BTreeMap[Int, Int, Self.C]
+    comptime Sut = BTreeMap[Int, Int, Self.node_capacity]
     var key: Int
 
     @staticmethod
     def generate(model: MapModel, mut data: ConjectureData) raises -> Self:
-        return Self(_draw_key[Self.C](model, data))
+        return Self(_draw_key[Self.node_capacity](model, data))
 
     def next_state(self, mut model: MapModel) raises:
         _ = model.pop(self.key, 0)
@@ -268,14 +277,14 @@ struct Remove[C: Int](Command):
 
 
 @fieldwise_init
-struct PopWithDefault[C: Int](Command):
+struct PopWithDefault[node_capacity: Int](Command):
     comptime Model = MapModel
-    comptime Sut = BTreeMap[Int, Int, Self.C]
+    comptime Sut = BTreeMap[Int, Int, Self.node_capacity]
     var key: Int
 
     @staticmethod
     def generate(model: MapModel, mut data: ConjectureData) raises -> Self:
-        return Self(_draw_key[Self.C](model, data))
+        return Self(_draw_key[Self.node_capacity](model, data))
 
     def next_state(self, mut model: MapModel) raises:
         _ = model.pop(self.key, 0)
@@ -291,14 +300,14 @@ struct PopWithDefault[C: Int](Command):
 
 
 @fieldwise_init
-struct Get[C: Int](Command):
+struct Get[node_capacity: Int](Command):
     comptime Model = MapModel
-    comptime Sut = BTreeMap[Int, Int, Self.C]
+    comptime Sut = BTreeMap[Int, Int, Self.node_capacity]
     var key: Int
 
     @staticmethod
     def generate(model: MapModel, mut data: ConjectureData) raises -> Self:
-        return Self(_draw_key[Self.C](model, data))
+        return Self(_draw_key[Self.node_capacity](model, data))
 
     def next_state(self, mut model: MapModel) raises:
         pass
@@ -317,11 +326,11 @@ struct Get[C: Int](Command):
 
 
 @fieldwise_init
-struct SetDefaultAndAdd[C: Int](Command):
+struct SetDefaultAndAdd[node_capacity: Int](Command):
     """`m.setdefault(k, v) += delta`: mutation through a returned reference."""
 
     comptime Model = MapModel
-    comptime Sut = BTreeMap[Int, Int, Self.C]
+    comptime Sut = BTreeMap[Int, Int, Self.node_capacity]
     var key: Int
     var default: Int
     var delta: Int
@@ -329,7 +338,7 @@ struct SetDefaultAndAdd[C: Int](Command):
     @staticmethod
     def generate(model: MapModel, mut data: ConjectureData) raises -> Self:
         return Self(
-            _draw_key[Self.C](model, data),
+            _draw_key[Self.node_capacity](model, data),
             data.draw(integers(0, 99)),
             data.draw(integers(1, 9)),
         )
@@ -353,11 +362,11 @@ struct SetDefaultAndAdd[C: Int](Command):
 
 
 @fieldwise_init
-struct PopEnd[C: Int](Command):
+struct PopEnd[node_capacity: Int](Command):
     """`pop_first()` or `pop_last()`."""
 
     comptime Model = MapModel
-    comptime Sut = BTreeMap[Int, Int, Self.C]
+    comptime Sut = BTreeMap[Int, Int, Self.node_capacity]
     var last: Bool
 
     @staticmethod
@@ -389,12 +398,12 @@ struct PopEnd[C: Int](Command):
 
 
 @fieldwise_init
-struct Range[C: Int](Command):
+struct Range[node_capacity: Int](Command):
     """`range(lo, hi, ...)`, forwards and reversed, and `range_from(lo)` and
     `range_to(hi)` with the same bounds."""
 
     comptime Model = MapModel
-    comptime Sut = BTreeMap[Int, Int, Self.C]
+    comptime Sut = BTreeMap[Int, Int, Self.node_capacity]
     var lo: Int
     var hi: Int
     var lo_inclusive: Bool
@@ -403,7 +412,7 @@ struct Range[C: Int](Command):
     @staticmethod
     def generate(model: MapModel, mut data: ConjectureData) raises -> Self:
         # Bounds may be outside the keys, and hi may be below lo.
-        var top = _key_max[Self.C]() + 1
+        var top = _key_max[Self.node_capacity]() + 1
         return Self(
             data.draw(integers(-1, top)),
             data.draw(integers(-1, top)),
@@ -481,11 +490,11 @@ struct Range[C: Int](Command):
 
 
 @fieldwise_init
-struct CheckAll[C: Int](Command):
+struct CheckAll[node_capacity: Int](Command):
     """Compares the whole map with the model."""
 
     comptime Model = MapModel
-    comptime Sut = BTreeMap[Int, Int, Self.C]
+    comptime Sut = BTreeMap[Int, Int, Self.node_capacity]
 
     @staticmethod
     def generate(model: MapModel, mut data: ConjectureData) raises -> Self:
@@ -502,12 +511,12 @@ struct CheckAll[C: Int](Command):
 
 
 @fieldwise_init
-struct CopyAndClear[C: Int](Command):
+struct CopyAndClear[node_capacity: Int](Command):
     """Copies the map, checks the copy, then clears it: the original must
     be unchanged."""
 
     comptime Model = MapModel
-    comptime Sut = BTreeMap[Int, Int, Self.C]
+    comptime Sut = BTreeMap[Int, Int, Self.node_capacity]
 
     @staticmethod
     def generate(model: MapModel, mut data: ConjectureData) raises -> Self:
@@ -533,21 +542,21 @@ struct CopyAndClear[C: Int](Command):
 # ===-----------------------------------------------------------------------===#
 
 
-def _matches_model[C: Int](max_commands: Int) raises:
+def _matches_model[node_capacity: Int](max_commands: Int) raises:
     """Programs of up to `max_commands` operations on a
-    `BTreeMap[Int, Int, C]`, against the model."""
+    `BTreeMap[Int, Int, node_capacity]`, against the model."""
     var programs = commands[
-        Insert[C],
-        InsertMany[C],
-        Remove[C],
-        RemoveMany[C],
-        PopWithDefault[C],
-        Get[C],
-        SetDefaultAndAdd[C],
-        PopEnd[C],
-        Range[C],
-        CheckAll[C],
-        CopyAndClear[C],
+        Insert[node_capacity],
+        InsertMany[node_capacity],
+        Remove[node_capacity],
+        RemoveMany[node_capacity],
+        PopWithDefault[node_capacity],
+        Get[node_capacity],
+        SetDefaultAndAdd[node_capacity],
+        PopEnd[node_capacity],
+        Range[node_capacity],
+        CheckAll[node_capacity],
+        CopyAndClear[node_capacity],
     ](
         MapModel(),
         # Mostly insertions, so that trees grow several levels deep.
@@ -559,20 +568,20 @@ def _matches_model[C: Int](max_commands: Int) raises:
 
     def prop(
         program: Commands[
-            Insert[C],
-            InsertMany[C],
-            Remove[C],
-            RemoveMany[C],
-            PopWithDefault[C],
-            Get[C],
-            SetDefaultAndAdd[C],
-            PopEnd[C],
-            Range[C],
-            CheckAll[C],
-            CopyAndClear[C],
+            Insert[node_capacity],
+            InsertMany[node_capacity],
+            Remove[node_capacity],
+            RemoveMany[node_capacity],
+            PopWithDefault[node_capacity],
+            Get[node_capacity],
+            SetDefaultAndAdd[node_capacity],
+            PopEnd[node_capacity],
+            Range[node_capacity],
+            CheckAll[node_capacity],
+            CopyAndClear[node_capacity],
         ]
     ) raises:
-        var sut = BTreeMap[Int, Int, C]()
+        var sut = BTreeMap[Int, Int, node_capacity]()
         program.run(MapModel(), sut)
         var model = MapModel()
         program.apply_all(model)

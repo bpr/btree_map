@@ -81,8 +81,8 @@ def _sorted_keys(d: Dict[Int, Int]) -> List[Int]:
 
 
 def _check_against_model[
-    C: Int
-](m: BTreeMap[Int, Int, C], d: Dict[Int, Int]) raises:
+    node_capacity: Int
+](m: BTreeMap[Int, Int, node_capacity], d: Dict[Int, Int]) raises:
     m._validate()
     assert_equal(len(m), len(d))
     var keys = _sorted_keys(d)
@@ -105,9 +105,11 @@ def _check_against_model[
         assert_false(m.last())
 
 
-def _random_ops[C: Int](rounds: Int, key_space: Int, seed_value: Int) raises:
+def _random_ops[
+    node_capacity: Int
+](rounds: Int, key_space: Int, seed_value: Int) raises:
     seed(seed_value)
-    var m = BTreeMap[Int, Int, C]()
+    var m = BTreeMap[Int, Int, node_capacity]()
     var d = Dict[Int, Int]()
     for r in range(rounds):
         var op = _rand(10)
@@ -184,8 +186,8 @@ def test_random_ops_capacity_64() raises:
 
 
 def test_random_ops_default_capacity() raises:
-    comptime C = BTreeMap[Int, Int].node_capacity
-    _random_ops[C](30000, 3000, 9)
+    comptime capacity = BTreeMap[Int, Int].node_capacity
+    _random_ops[capacity](30000, 3000, 9)
 
 
 def test_grow_and_shrink_sequential() raises:

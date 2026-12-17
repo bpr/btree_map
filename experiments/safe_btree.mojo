@@ -43,7 +43,7 @@ struct _SafeNode[
 struct SafeBTreeMap[
     K: Comparable & Copyable & Deinitable,
     V: Copyable & Deinitable,
-    C: Int = 11,
+    node_capacity: Int = 11,
 ](Movable):
     """An ordered map in safe Mojo: insertion, lookup and in-order visits."""
 
@@ -53,7 +53,7 @@ struct SafeBTreeMap[
     var len: Int
 
     def __init__(out self):
-        self.root = Self.Node(Self.C)
+        self.root = Self.Node(Self.node_capacity)
         self.len = 0
 
     @staticmethod
@@ -81,7 +81,7 @@ struct SafeBTreeMap[
         """Splits the overfull child `i` of `node` around its middle key."""
         ref child = node.children[i]
         var mid = len(child.keys) // 2
-        var right = Self.Node(Self.C)
+        var right = Self.Node(Self.node_capacity)
         # Move the upper half out, back to front, then restore the order.
         while len(child.keys) > mid + 1:
             right.keys.append(child.keys.pop())
@@ -109,16 +109,16 @@ struct SafeBTreeMap[
             node.vals.insert(i, val^)
             return True
         var added = Self._insert(node.children[i], key^, val^)
-        if len(node.children[i].keys) > Self.C:
+        if len(node.children[i].keys) > Self.node_capacity:
             Self._split_child(node, i)
         return added
 
     def insert(mut self, var key: Self.K, var val: Self.V):
         if Self._insert(self.root, key^, val^):
             self.len += 1
-        if len(self.root.keys) > Self.C:
+        if len(self.root.keys) > Self.node_capacity:
             var old = self.root^
-            self.root = Self.Node(Self.C)
+            self.root = Self.Node(Self.node_capacity)
             self.root.children.append(old^)
             Self._split_child(self.root, 0)
 

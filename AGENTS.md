@@ -103,16 +103,16 @@ it would change, format a copy and diff.
 
 ## Architecture
 
-- **Two layers.** `_node.mojo` holds the raw nodes and the operations on
-  them, as static methods of `_Nodes[K, V, C]`: allocation, search, insert
+- **Two layers.** `_node.mojo` holds the raw nodes and the operations on them,
+  as static methods of `_Nodes[K, V, node_capacity]`: allocation, search, insert
   into a node, split, remove, merge, steal from a sibling, and navigation
-  between leaf edges. They trust their callers. `btree_map.mojo` is the
-  only caller and upholds the invariants in `_node.mojo`'s module
-  docstring.
+  between leaf edges. They trust their callers. `btree_map.mojo` is the only
+  caller and upholds the invariants in `_node.mojo`'s module docstring.
 - **Node layout.** `_LeafNode` holds `parent`, `parent_idx`, `len`
   (`UInt16`) and inline `Array`s of keys and values. `_InternalNode` is a
-  `_LeafNode` followed by `C + 1` edges, so a pointer to either kind is a
-  `LeafPtr`, and the height of a node's subtree tells which kind it is.
+  `_LeafNode` followed by `node_capacity + 1` edges, so a pointer to
+  either kind is a `LeafPtr`, and the height of a node's subtree tells
+  which kind it is.
   Heights are tracked by every walk; nodes don't store them.
 - **Origins.** Every reference and iterator into a map has the interior
   origin `origin_of(map)._get_owned_interior["nodes"]` (`_Interior`), so
@@ -140,8 +140,9 @@ it would change, format a copy and diff.
   count were measured and were slower on the node sizes used; don't
   change it without a benchmark.
 - **Capacity.** `node_capacity` must be in `[3, 65536)`; `min_len` is
-  `(C - 1) // 2`. `default_node_capacity()` aims for about 384 bytes of
-  keys and values, clamped to 11..31 keys (24 for `Int` to `Int`).
+  `(node_capacity - 1) // 2`. `default_node_capacity()` aims for about 384
+  bytes of keys and values, clamped to 11..31 keys (24 for `Int` to
+  `Int`).
   `node_capacity_for_bytes()` finds the largest capacity whose internal
   node fits a byte budget, checked against `size_of` of the node struct.
 

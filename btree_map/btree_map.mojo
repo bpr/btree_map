@@ -79,9 +79,9 @@ struct BTreeMapKeyError[K: AnyType](ImplicitlyCopyable, Writable):
 # ===-----------------------------------------------------------------------===#
 
 
-struct _Range[K: Comparable & Movable & Deinitable, V: Movable, C: Int](
-    TrivialRegisterPassable
-):
+struct _Range[
+    K: Comparable & Movable & Deinitable, V: Movable, node_capacity: Int
+](TrivialRegisterPassable):
     """Tracks the pairs between two leaf edges, consumed from either end.
 
     The pairs run from the first one right of edge `front_idx` of leaf
@@ -91,10 +91,10 @@ struct _Range[K: Comparable & Movable & Deinitable, V: Movable, C: Int](
     Parameters:
         K: The key type.
         V: The value type.
-        C: The most keys a node holds.
+        node_capacity: The most keys a node holds.
     """
 
-    comptime N = _Nodes[Self.K, Self.V, Self.C]
+    comptime N = _Nodes[Self.K, Self.V, Self.node_capacity]
     """The node operations."""
 
     var front: Self.N.LeafPtr
@@ -231,7 +231,7 @@ struct _BTreeMapKeyIter[
     //,
     K: Comparable & Copyable & Deinitable,
     V: Movable,
-    C: Int,
+    node_capacity: Int,
     origin: Origin[mut=mut],
     forward: Bool = True,
 ](ImplicitlyCopyable, Iterable, Iterator, ReversibleRange):
@@ -241,7 +241,7 @@ struct _BTreeMapKeyIter[
         mut: Whether the map is mutable (inferred).
         K: The key type.
         V: The value type.
-        C: The most keys a node holds.
+        node_capacity: The most keys a node holds.
         origin: The origin of the map's nodes.
         forward: Whether to iterate in increasing key order.
     """
@@ -251,7 +251,7 @@ struct _BTreeMapKeyIter[
     ]: Iterator = Self
     comptime Element = Self.K
 
-    var _range: _Range[Self.K, Self.V, Self.C]
+    var _range: _Range[Self.K, Self.V, Self.node_capacity]
     var _anchor: Pointer[NoneType, Self.origin]
     """Holds the borrow of the map's nodes: `origin` is an interior origin of
     the map, which any mutation of the map invalidates."""
@@ -261,7 +261,7 @@ struct _BTreeMapKeyIter[
         return self.copy()
 
     comptime ReversedType: Iterator = _BTreeMapKeyIter[
-        Self.K, Self.V, Self.C, Self.origin, not Self.forward
+        Self.K, Self.V, Self.node_capacity, Self.origin, not Self.forward
     ]
 
     @inline(.always)
@@ -276,7 +276,7 @@ struct _BTreeMapKeyIter[
         var kv = self._range.take[Self.forward]()
         # SAFETY: `_anchor` borrows the map's nodes with `origin`.
         return (
-            _Nodes[Self.K, Self.V, Self.C]
+            _Nodes[Self.K, Self.V, Self.node_capacity]
             .key(kv.node, kv.idx)
             .as_imm()
             .unsafe_origin_cast[ImmOrigin(Self.origin)]()[]
@@ -293,7 +293,7 @@ struct _BTreeMapValueIter[
     //,
     K: Comparable & Movable & Deinitable,
     V: Copyable,
-    C: Int,
+    node_capacity: Int,
     origin: Origin[mut=mut],
     forward: Bool = True,
 ](ImplicitlyCopyable, Iterable, Iterator, ReversibleRange):
@@ -303,7 +303,7 @@ struct _BTreeMapValueIter[
         mut: Whether the map is mutable (inferred).
         K: The key type.
         V: The value type.
-        C: The most keys a node holds.
+        node_capacity: The most keys a node holds.
         origin: The origin of the map's nodes.
         forward: Whether to iterate in increasing key order.
     """
@@ -313,7 +313,7 @@ struct _BTreeMapValueIter[
     ]: Iterator = Self
     comptime Element = Self.V
 
-    var _range: _Range[Self.K, Self.V, Self.C]
+    var _range: _Range[Self.K, Self.V, Self.node_capacity]
     var _anchor: Pointer[NoneType, Self.origin]
     """Holds the borrow of the map's nodes: `origin` is an interior origin of
     the map, which any mutation of the map invalidates."""
@@ -323,7 +323,7 @@ struct _BTreeMapValueIter[
         return self.copy()
 
     comptime ReversedType: Iterator = _BTreeMapValueIter[
-        Self.K, Self.V, Self.C, Self.origin, not Self.forward
+        Self.K, Self.V, Self.node_capacity, Self.origin, not Self.forward
     ]
 
     @inline(.always)
@@ -339,7 +339,7 @@ struct _BTreeMapValueIter[
         # SAFETY: `_anchor` borrows the map's nodes with `origin`, which is
         # mutable only when the map is.
         return (
-            _Nodes[Self.K, Self.V, Self.C]
+            _Nodes[Self.K, Self.V, Self.node_capacity]
             .val(kv.node, kv.idx)
             .unsafe_mut_cast[Self.mut]()
             .unsafe_origin_cast[Self.origin]()[]
@@ -356,7 +356,7 @@ struct _BTreeMapItemIter[
     //,
     K: Comparable & Movable & Deinitable,
     V: Movable,
-    C: Int,
+    node_capacity: Int,
     origin: Origin[mut=mut],
     forward: Bool = True,
 ](ImplicitlyCopyable, Iterable, Iterator, ReversibleRange):
@@ -366,7 +366,7 @@ struct _BTreeMapItemIter[
         mut: Whether the map is mutable (inferred).
         K: The key type.
         V: The value type.
-        C: The most keys a node holds.
+        node_capacity: The most keys a node holds.
         origin: The origin of the map's nodes.
         forward: Whether to iterate in increasing key order.
     """
@@ -376,7 +376,7 @@ struct _BTreeMapItemIter[
     ]: Iterator = Self
     comptime Element = BTreeMapItem[Self.K, Self.V, Self.origin]
 
-    var _range: _Range[Self.K, Self.V, Self.C]
+    var _range: _Range[Self.K, Self.V, Self.node_capacity]
     var _anchor: Pointer[NoneType, Self.origin]
     """Holds the borrow of the map's nodes: `origin` is an interior origin of
     the map, which any mutation of the map invalidates."""
@@ -386,7 +386,7 @@ struct _BTreeMapItemIter[
         return self.copy()
 
     comptime ReversedType: Iterator = _BTreeMapItemIter[
-        Self.K, Self.V, Self.C, Self.origin, not Self.forward
+        Self.K, Self.V, Self.node_capacity, Self.origin, not Self.forward
     ]
 
     @inline(.always)
@@ -397,7 +397,9 @@ struct _BTreeMapItemIter[
     @inline(.always)
     def __next__(mut self) raises StopIteration -> Self.Element:
         var kv = self._range.take[Self.forward]()
-        return BTreeMap[Self.K, Self.V, Self.C]._item[Self.origin](kv)
+        return BTreeMap[Self.K, Self.V, Self.node_capacity]._item[Self.origin](
+            kv
+        )
 
     @inline(.always)
     def bounds(self) -> Tuple[Int, Optional[Int]]:
@@ -477,14 +479,16 @@ def node_capacity_for_bytes[K: AnyType, V: AnyType, bytes: Int]() -> Int:
 
 
 def _largest_capacity_within[
-    K: AnyType, V: AnyType, bytes: Int, C: Int
+    K: AnyType, V: AnyType, bytes: Int, node_capacity: Int
 ]() -> Int:
-    """Returns the largest capacity, `C` or less, whose internal nodes take
-    at most `bytes` bytes."""
-    comptime if C <= 3 or size_of[_InternalNode[K, V, C]]() <= bytes:
-        return C
+    """Returns the largest capacity, `node_capacity` or less, whose internal
+    nodes take at most `bytes` bytes."""
+    comptime if node_capacity <= 3 or size_of[
+        _InternalNode[K, V, node_capacity]
+    ]() <= bytes:
+        return node_capacity
     else:
-        return _largest_capacity_within[K, V, bytes, C - 1]()
+        return _largest_capacity_within[K, V, bytes, node_capacity - 1]()
 
 
 # ===-----------------------------------------------------------------------===#

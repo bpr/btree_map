@@ -67,17 +67,17 @@ whose nodes take at most `bytes` bytes, padding included:
 ```mojo
 from btree_map import BTreeMap, node_capacity_for_bytes
 
-comptime C = node_capacity_for_bytes[Int, Int, 4096]()  # 169
-var m = BTreeMap[Int, Int, C]()
+comptime node_capacity = node_capacity_for_bytes[Int, Int, 4096]()  # 169
+var m = BTreeMap[Int, Int, node_capacity]()
 ```
 
-The bound applies to internal nodes, which are the larger kind: a leaf holds
-a parent pointer, two 16-bit counts and the keys and values, and an internal
-node adds `C + 1` child pointers. With `Int` keys and values, 169 keys make
-an internal node of 4080 bytes, and 170 would make it 4104. The helper
+The bound applies to internal nodes, which are the larger kind: a leaf holds a
+parent pointer, two 16-bit counts and the keys and values, and an internal node
+adds `node_capacity + 1` child pointers. With `Int` keys and values, 169 keys
+make an internal node of 4080 bytes, and 170 would make it 4104. The helper
 doesn't count the allocator's own overhead. Nodes come from the default
-allocator, so they aren't aligned to pages. If `bytes` can't hold a node of
-3 keys, the smallest capacity, compilation fails.
+allocator, so they aren't aligned to pages. If `bytes` can't hold a node of 3
+keys, the smallest capacity, compilation fails.
 
 A capacity chosen at run time isn't supported. It would need nodes whose
 arrays are sized at run time, which means computing every offset at run
@@ -89,10 +89,12 @@ The map follows Rust's `alloc::collections::btree`, in two layers:
 
 - **`btree_map/_node.mojo`** is the unsafe layer, like Rust's `node.rs`.
   - A leaf node is one allocation that holds a parent pointer, its index in
-    the parent, a length, and inline arrays `keys: Array[K, C]` and
-    `vals: Array[V, C]` of which the first `len` slots are initialized.
-  - An internal node is a leaf node followed by `edges: Array[ptr, C + 1]`,
-    so a pointer to either is a pointer to a leaf node.
+    the parent, a length, and inline arrays
+    `keys: Array[K, node_capacity]` and `vals: Array[V, node_capacity]` of
+    which the first `len` slots are initialized.
+  - An internal node is a leaf node followed by
+    `edges: Array[ptr, node_capacity + 1]`, so a pointer to either is a
+    pointer to a leaf node.
   - Nodes don't store their height. The map stores the root's height, and
     each walk down the tree counts it down.
   - Parent links make iteration stackless: an iterator is just two leaf edges

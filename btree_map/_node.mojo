@@ -3,9 +3,10 @@
 The design follows Rust's `alloc::collections::btree::node`. A tree is a set
 of heap-allocated nodes linked by untracked pointers:
 
-- A leaf node holds up to `C` keys and `C` values, inline, plus a pointer
-  to its parent and its index among the parent's edges.
-- An internal node is a leaf node followed by `C + 1` edges (child
+- A leaf node holds up to `node_capacity` keys and `node_capacity` values,
+  inline, plus a pointer to its parent and its index among the parent's
+  edges.
+- An internal node is a leaf node followed by `node_capacity + 1` edges (child
   pointers). Its first field is the leaf part, so a pointer to an internal
   node can be used as a pointer to a leaf node and back.
 
@@ -18,8 +19,8 @@ the right kind and indices in bounds, and it moves values in and out of
 memory that the origin system doesn't track. The `# SAFETY:` comments below
 cite these invariants, which `BTreeMap` in `btree_map.mojo` upholds:
 
-- Every node but the root holds between `min_len` and `C` keys. The root
-  holds at least one key unless it is a leaf.
+- Every node but the root holds between `min_len` and `node_capacity` keys.
+  The root holds at least one key unless it is a leaf.
 - Keys `0..len` and values `0..len` of a node are initialized; the rest are
   not. Edges `0..len+1` of an internal node are initialized.
 - `parent(edge(n, i))` is `n` and `edge(n, i)[].parent_idx` is `i`.
@@ -49,7 +50,9 @@ Parameters:
 """
 
 
-struct _LeafNode[K: AnyType, V: AnyType, C: Int](not Deinitable, not Movable):
+struct _LeafNode[K: AnyType, V: AnyType, node_capacity: Int](
+    not Deinitable, not Movable
+):
     """Holds the part of a node that both leaves and internal nodes have.
 
     Nodes live on the heap and are only ever handled through pointers: they
@@ -58,7 +61,7 @@ struct _LeafNode[K: AnyType, V: AnyType, C: Int](not Deinitable, not Movable):
     Parameters:
         K: The key type.
         V: The value type.
-        C: The most keys a node holds.
+        node_capacity: The most keys a node holds.
     """
 
     var parent: Optional[_Raw[NoneType]]
@@ -72,13 +75,13 @@ struct _LeafNode[K: AnyType, V: AnyType, C: Int](not Deinitable, not Movable):
     """The index of this node among its parent's edges, if it has a parent."""
     var len: UInt16
     """The number of keys (and values) in the node."""
-    var keys: Array[Self.K, Self.C]
+    var keys: Array[Self.K, Self.node_capacity]
     """The keys, in order; only the first `len` are initialized."""
-    var vals: Array[Self.V, Self.C]
+    var vals: Array[Self.V, Self.node_capacity]
     """The values; only the first `len` are initialized."""
 
 
-struct _InternalNode[K: AnyType, V: AnyType, C: Int](
+struct _InternalNode[K: AnyType, V: AnyType, node_capacity: Int](
     not Deinitable, not Movable
 ):
     """Holds a node with children.
@@ -89,27 +92,32 @@ struct _InternalNode[K: AnyType, V: AnyType, C: Int](
     Parameters:
         K: The key type.
         V: The value type.
-        C: The most keys a node holds.
+        node_capacity: The most keys a node holds.
     """
 
-    var data: _LeafNode[Self.K, Self.V, Self.C]
+    var data: _LeafNode[Self.K, Self.V, Self.node_capacity]
     """The keys and values."""
-    var edges: Array[_Raw[_LeafNode[Self.K, Self.V, Self.C]], Self.C + 1]
+    var edges: Array[
+        _Raw[_LeafNode[Self.K, Self.V, Self.node_capacity]],
+        Self.node_capacity + 1,
+    ]
     """The children; only the first `data.len + 1` are initialized."""
 
 
 @fieldwise_init
-struct _Handle[K: AnyType, V: AnyType, C: Int](TrivialRegisterPassable):
+struct _Handle[K: AnyType, V: AnyType, node_capacity: Int](
+    TrivialRegisterPassable
+):
     """Identifies a position in the tree: a key-value pair or an edge of
     `node`, whose subtree has height `height`.
 
     Parameters:
         K: The key type.
         V: The value type.
-        C: The most keys a node holds.
+        node_capacity: The most keys a node holds.
     """
 
-    var node: _Raw[_LeafNode[Self.K, Self.V, Self.C]]
+    var node: _Raw[_LeafNode[Self.K, Self.V, Self.node_capacity]]
     """The node."""
     var height: Int
     """The height of the subtree that `node` roots."""
@@ -117,27 +125,29 @@ struct _Handle[K: AnyType, V: AnyType, C: Int](TrivialRegisterPassable):
     """The index of the pair or edge in `node`."""
 
 
-struct _Nodes[K: Comparable & Movable & Deinitable, V: Movable, C: Int]:
+struct _Nodes[
+    K: Comparable & Movable & Deinitable, V: Movable, node_capacity: Int
+]:
     """Groups the operations on nodes, as static methods.
 
     Parameters:
         K: The key type.
         V: The value type.
-        C: The most keys a node holds.
+        node_capacity: The most keys a node holds.
     """
 
-    comptime Leaf = _LeafNode[Self.K, Self.V, Self.C]
+    comptime Leaf = _LeafNode[Self.K, Self.V, Self.node_capacity]
     """A leaf node."""
-    comptime Internal = _InternalNode[Self.K, Self.V, Self.C]
+    comptime Internal = _InternalNode[Self.K, Self.V, Self.node_capacity]
     """An internal node."""
     comptime LeafPtr = _Raw[Self.Leaf]
     """A pointer to a node of either kind."""
     comptime InternalPtr = _Raw[Self.Internal]
     """A pointer to an internal node."""
-    comptime Handle = _Handle[Self.K, Self.V, Self.C]
+    comptime Handle = _Handle[Self.K, Self.V, Self.node_capacity]
     """A position in the tree."""
 
-    comptime min_len = (Self.C - 1) // 2
+    comptime min_len = (Self.node_capacity - 1) // 2
     """The fewest keys a node other than the root may hold."""
 
     # ===------------------------------------------------------------------===#
@@ -245,7 +255,7 @@ struct _Nodes[K: Comparable & Movable & Deinitable, V: Movable, C: Int]:
     @inline(.always)
     def set_len(node: Self.LeafPtr, len: Int):
         """Sets the number of keys in `node`."""
-        debug_assert(0 <= len <= Self.C, "node length out of range")
+        debug_assert(0 <= len <= Self.node_capacity, "node length out of range")
         node[].len = UInt16(len)
 
     # SAFETY: For `keys`, `vals` and `edges`: an `Array` stores its elements
@@ -272,16 +282,18 @@ struct _Nodes[K: Comparable & Movable & Deinitable, V: Movable, C: Int]:
     @staticmethod
     @inline(.always)
     def key(node: Self.LeafPtr, idx: Int) -> _Raw[Self.K]:
-        """Returns a pointer to key slot `idx` of `node`; `idx` may be `C`."""
-        debug_assert(0 <= idx <= Self.C, "key index out of range")
+        """Returns a pointer to key slot `idx` of `node`; `idx` may be
+        `node_capacity`."""
+        debug_assert(0 <= idx <= Self.node_capacity, "key index out of range")
         # SAFETY: The offset stays within the key array or one past its end.
         return Self.keys(node).unsafe_offset(idx)
 
     @staticmethod
     @inline(.always)
     def val(node: Self.LeafPtr, idx: Int) -> _Raw[Self.V]:
-        """Returns a pointer to value slot `idx` of `node`; `idx` may be `C`."""
-        debug_assert(0 <= idx <= Self.C, "value index out of range")
+        """Returns a pointer to value slot `idx` of `node`; `idx` may be
+        `node_capacity`."""
+        debug_assert(0 <= idx <= Self.node_capacity, "value index out of range")
         # SAFETY: The offset stays within the value array or one past its end.
         return Self.vals(node).unsafe_offset(idx)
 
@@ -297,7 +309,7 @@ struct _Nodes[K: Comparable & Movable & Deinitable, V: Movable, C: Int]:
     @inline(.always)
     def correct_parent_links(node: Self.InternalPtr, start: Int, end: Int):
         """Points the children at edges `start..end` back at `node`."""
-        debug_assert(0 <= start and end <= Self.C + 1, "edge range")
+        debug_assert(0 <= start and end <= Self.node_capacity + 1, "edge range")
         var edges = Self.edges(node)
         # SAFETY: `parent()` casts the pointer back to `InternalPtr`.
         var parent = Optional(node.unsafe_bitcast[NoneType]())
@@ -367,7 +379,7 @@ struct _Nodes[K: Comparable & Movable & Deinitable, V: Movable, C: Int]:
         `right`, else of the left half. Both halves end up with at least
         `min_len` keys.
         """
-        comptime center = (Self.C - 1) // 2
+        comptime center = (Self.node_capacity - 1) // 2
         if edge_idx < center:
             return (center - 1, False, edge_idx)
         if edge_idx == center:
@@ -382,12 +394,13 @@ struct _Nodes[K: Comparable & Movable & Deinitable, V: Movable, C: Int]:
     ):
         """Inserts a pair at `idx` of a node that has room for it."""
         var n = Self.len(node)
-        debug_assert(n < Self.C, "no room in node")
+        debug_assert(n < Self.node_capacity, "no room in node")
         debug_assert(0 <= idx <= n, "insertion index out of range")
         var keys = Self.keys(node)
         var vals = Self.vals(node)
-        # SAFETY: `n < C`, so slot `n` is free: the pairs at `idx..n` move one
-        # to the right, which leaves slot `idx` uninitialized for the new pair.
+        # SAFETY: `n < node_capacity`, so slot `n` is free: the pairs at
+        # `idx..n` move one to the right, which leaves slot `idx`
+        # uninitialized for the new pair.
         Self.shift_n(
             keys.unsafe_offset(idx + 1), keys.unsafe_offset(idx), n - idx
         )
@@ -495,7 +508,9 @@ struct _Nodes[K: Comparable & Movable & Deinitable, V: Movable, C: Int]:
         var left_len = Self.len(left)
         var right_len = Self.len(right)
         var new_left_len = left_len + 1 + right_len
-        debug_assert(new_left_len <= Self.C, "merged node doesn't fit")
+        debug_assert(
+            new_left_len <= Self.node_capacity, "merged node doesn't fit"
+        )
 
         # SAFETY: Key `idx` of the parent is initialized, and slot `left_len`
         # of the left child is free since the merged node fits. Once the
@@ -554,7 +569,9 @@ struct _Nodes[K: Comparable & Movable & Deinitable, V: Movable, C: Int]:
         var new_left_len = old_left_len - count
         var new_right_len = old_right_len + count
         debug_assert(0 < count <= old_left_len, "steal count out of range")
-        debug_assert(new_right_len <= Self.C, "stolen pairs don't fit")
+        debug_assert(
+            new_right_len <= Self.node_capacity, "stolen pairs don't fit"
+        )
 
         var rkeys = Self.keys(right)
         var rvals = Self.vals(right)
@@ -608,7 +625,9 @@ struct _Nodes[K: Comparable & Movable & Deinitable, V: Movable, C: Int]:
         var new_left_len = old_left_len + count
         var new_right_len = old_right_len - count
         debug_assert(0 < count <= old_right_len, "steal count out of range")
-        debug_assert(new_left_len <= Self.C, "stolen pairs don't fit")
+        debug_assert(
+            new_left_len <= Self.node_capacity, "stolen pairs don't fit"
+        )
 
         var rkeys = Self.keys(right)
         var rvals = Self.vals(right)
@@ -777,7 +796,8 @@ struct _Nodes[K: Comparable & Movable & Deinitable, V: Movable, C: Int]:
             var inode = Self.new_internal()
             var edges = Self.edges(inode)
             for i in range(n + 1):
-                # SAFETY: A new node has room for `n + 1 <= C + 1` edges.
+                # SAFETY: A new node has room for
+                # `n + 1 <= node_capacity + 1` edges.
                 edges.unsafe_offset(i).write(
                     Self.clone(Self.child(node, i), height - 1)
                 )
